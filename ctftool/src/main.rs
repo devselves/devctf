@@ -1,0 +1,518 @@
+//! ctf — one tool and one panvim panel for the whole CTF repo.
+//!
+//! `ctf render` draws the operations board the panvim CTF panel shows; the
+//! subcommands run native solvers (Nimbus, perceptron, RSA recon) or point at
+//! the orchestrated ones (Coppersmith python, reentrancy node). "Just CTF for
+//! all" — no new panvim panel per challenge.
+
+mod nimbus;
+mod perceptron;
+mod rsa_recon;
+
+use std::env;
+
+const BOX_H: &str = "─";
+
+#[derive(Clone)]
+struct Challenge {
+    id: &'static str,
+    name: &'static str,
+    cat: &'static str,
+    technique: &'static str,
+    origin: &'static str,
+    status: Status,
+    flag: Option<&'static str>,
+    dir: &'static str,       // relative to CTF root
+    writeup: &'static str,   // relative to CTF root, "" if none
+    solver: &'static str,    // human description of how it runs
+    native: bool,            // true = this tool solves it in Rust
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Status {
+    Solved,
+    Ready, // exploit built, needs live target
+}
+
+impl Status {
+    fn glyph(self) -> &'static str {
+        match self {
+            Status::Solved => "SOLVED",
+            Status::Ready => "READY ",
+        }
+    }
+    fn tag(self) -> &'static str {
+        match self {
+            Status::Solved => "ok",
+            Status::Ready => "warn",
+        }
+    }
+}
+
+fn registry() -> Vec<Challenge> {
+    vec![
+        Challenge {
+            id: "g1",
+            name: "Corrupted RSA Key",
+            cat: "crypto",
+            technique: "Coppersmith known-high-bits",
+            origin: "picoCTF · Dachshund",
+            status: Status::Solved,
+            flag: Some("picoCTF{d741543f172970457e6a9aaa890935b8}"),
+            dir: "The Gauntlet/1",
+            writeup: "The Gauntlet/1/WRITEUP.md",
+            solver: "python-flint LLL + top-bits brute force (orchestrated)",
+            native: false,
+        },
+        Challenge {
+            id: "g2",
+            name: "Corrupted RSA (scattered gaps)",
+            cat: "crypto",
+            technique: "Herrmann-May multivariate",
+            origin: "picoCTF · Dachshund",
+            status: Status::Solved,
+            flag: Some("picoCTF{1d68da1447328c3f11541d076c9c613957d86566}"),
+            dir: "The Gauntlet/2",
+            writeup: "The Gauntlet/2/WRITEUP.md",
+            solver: "fpylll Herrmann-May lattice + nullspace (orchestrated)",
+            native: false,
+        },
+        Challenge {
+            id: "g3",
+            name: "Clouds / Nimbus",
+            cat: "crypto",
+            technique: "Furman differential",
+            origin: "picoCTF 2021 · Clouds",
+            status: Status::Solved,
+            flag: Some("19d12c1185055ae2"),
+            dir: "The Gauntlet/3",
+            writeup: "The Gauntlet/3/WRITEUP.md",
+            solver: "native Rust: ctf nimbus",
+            native: true,
+        },
+        Challenge {
+            id: "bank",
+            name: "VulnBank vault",
+            cat: "chain",
+            technique: "reentrancy drain",
+            origin: "CyLab · Reentrance",
+            status: Status::Ready,
+            flag: None,
+            dir: "blockchain",
+            writeup: "blockchain/bug.txt",
+            solver: "node.js: deploy Attacker.sol, drain to 0 (live node)",
+            native: false,
+        },
+        Challenge {
+            id: "nx",
+            name: "Neuron Express 2D-0",
+            cat: "ml/pwn",
+            technique: "integer half-plane separator",
+            origin: "CyLab Academy",
+            status: Status::Solved,
+            flag: None,
+            dir: "neuron_express_2d0",
+            writeup: "",
+            solver: "native maths (ctf perceptron) + python oracle driver",
+            native: true,
+        },
+    ]
+}
+
+fn ctf_root() -> String {
+    env::var("CTF_ROOT").unwrap_or_else(|_| {
+        let home = env::var("HOME").unwrap_or_default();
+        format!("{home}/Projects/Hobby/CTF")
+    })
+}
+
+fn term_cols() -> usize {
+    env::var("PANVIM_COLS")
+        .ok()
+        .and_then(|s| s.trim().parse::<usize>().ok())
+        .filter(|&c| c >= 40)
+        .unwrap_or(100)
+}
+
+/// The operations board — plain text, coloured by the panel's syntax.tsv.
+fn render() {
+    let chs = registry();
+    let cols = term_cols().min(120);
+    let solved = chs.iter().filter(|c| c.status == Status::Solved).count();
+    let ready = chs.iter().filter(|c| c.status == Status::Ready).count();
+
+    println!();
+    println!(
+        "  THE GAUNTLET · ctf operations board          {} solved · {} armed · {} total",
+        solved,
+        ready,
+        chs.len()
+    );
+    println!("  {}", BOX_H.repeat(cols.saturating_sub(4)));
+    println!(
+        "  {:<4} {:<30} {:<7} {:<30} {}",
+        "ID", "CHALLENGE", "CAT", "TECHNIQUE", "STATUS"
+    );
+    println!("  {}", BOX_H.repeat(cols.saturating_sub(4)));
+    for c in &chs {
+        let mark = if c.native { "●" } else { "○" };
+        println!(
+            "  {:<4} {} {:<28} {:<7} {:<30} [{}]",
+            c.id,
+            mark,
+            trunc(c.name, 28),
+            c.cat,
+            trunc(c.technique, 30),
+            c.status.glyph()
+        );
+    }
+    println!();
+    println!("  FLAGS");
+    for c in &chs {
+        match c.flag {
+            Some(f) => println!("    {:<4} {}", c.id, f),
+            None if c.status == Status::Ready => {
+                println!("    {:<4} (revealed on drain — run the exploit)", c.id)
+            }
+            None => println!("    {:<4} (server-printed — run the solver)", c.id),
+        }
+    }
+    println!();
+    println!("  ● native Rust solver   ○ orchestrated (python/node)");
+    println!("  Space keys · s show · w writeup · k rsa-recon · r how-to · n nimbus · t selftest");
+    println!();
+}
+
+fn trunc(s: &str, n: usize) -> String {
+    if s.chars().count() <= n {
+        s.to_string()
+    } else {
+        let mut t: String = s.chars().take(n.saturating_sub(1)).collect();
+        t.push('…');
+        t
+    }
+}
+
+fn find<'a>(chs: &'a [Challenge], id: &str) -> Option<&'a Challenge> {
+    chs.iter().find(|c| c.id == id)
+}
+
+fn show(id: &str) {
+    let chs = registry();
+    let Some(c) = find(&chs, id) else {
+        eprintln!("ctf: unknown challenge '{id}' (try: ctf list)");
+        std::process::exit(2);
+    };
+    let root = ctf_root();
+    println!();
+    println!("  {} — {}", c.id, c.name);
+    println!("  {}", BOX_H.repeat(60));
+    println!("  category   {}", c.cat);
+    println!("  technique  {}", c.technique);
+    println!("  origin     {}", c.origin);
+    println!("  status     {}", c.status.glyph().trim());
+    println!("  flag       {}", c.flag.unwrap_or("(not a static string)"));
+    println!("  dir        {}/{}", root, c.dir);
+    if !c.writeup.is_empty() {
+        println!("  writeup    {}/{}", root, c.writeup);
+    }
+    println!("  solver     {}", c.solver);
+    println!();
+}
+
+fn writeup(id: &str) {
+    let chs = registry();
+    let Some(c) = find(&chs, id) else {
+        eprintln!("ctf: unknown challenge '{id}'");
+        std::process::exit(2);
+    };
+    if c.writeup.is_empty() {
+        println!("  {} — no writeup file (see dir {}/{})", c.id, ctf_root(), c.dir);
+        return;
+    }
+    let path = format!("{}/{}", ctf_root(), c.writeup);
+    match std::fs::read_to_string(&path) {
+        Ok(s) => print!("{s}"),
+        Err(e) => {
+            eprintln!("ctf writeup: {path}: {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn recon(id: &str) {
+    let chs = registry();
+    let Some(c) = find(&chs, id) else {
+        eprintln!("ctf: unknown challenge '{id}'");
+        std::process::exit(2);
+    };
+    if c.cat != "crypto" || !c.technique.contains("Coppersmith") && !c.technique.contains("Herrmann")
+    {
+        println!("  {} — key recon is for the corrupted-RSA challenges (g1, g2).", c.id);
+        return;
+    }
+    let path = format!("{}/{}/private.key", ctf_root(), c.dir);
+    rsa_cmd(&[path]);
+}
+
+fn solve(id: &str) {
+    let chs = registry();
+    let Some(c) = find(&chs, id) else {
+        eprintln!("ctf: unknown challenge '{id}'");
+        std::process::exit(2);
+    };
+    let root = ctf_root();
+    println!();
+    println!("  how to solve {} — {}", c.id, c.name);
+    println!("  {}", BOX_H.repeat(60));
+    match c.id {
+        "g1" => {
+            println!("  native recon : ctf recon g1");
+            println!("  solver       : embedded in WRITEUP.md §5 (Coppersmith known-high-bits)");
+            println!("  deps         : pip install pycryptodome sympy python-flint");
+            println!("  run from     : {root}/{}", c.dir);
+            println!("  faster       : SageMath f.small_roots (WRITEUP §5)");
+        }
+        "g2" => {
+            println!("  native recon : ctf recon g2");
+            println!("  solver       : embedded in WRITEUP.md §5 (Herrmann-May multivariate)");
+            println!("  deps         : pycryptodome sympy python-flint fpylll (brew install fplll)");
+            println!("  run from     : {root}/{}", c.dir);
+        }
+        "g3" => {
+            println!("  native (offline, no server):");
+            println!("    ctf nimbus verify      round-trip + crack + flag");
+            println!("    ctf nimbus flag        {}", c.flag.unwrap_or(""));
+            println!("    ctf nimbus keys        the 5 recovered round keys");
+            println!("  live gather + crack:");
+            println!("    python3 '{root}/{}/standalone_solve.py'", c.dir);
+        }
+        "bank" => {
+            println!("  exploit      : {root}/{}/attacker.sol (reentrancy)", c.dir);
+            println!("  driver       : node '{root}/{}/node.js'", c.dir);
+            println!("  deps         : npm i solc ethers   (needs the live eth node)");
+            println!("  effect       : deploy, attack{{value:1 ETH}}, drain bank -> 0, flag revealed");
+        }
+        "nx" => {
+            println!("  native maths : ctf perceptron       (offline selftest)");
+            println!("  offline check: python3 '{root}/{}/solve.py' --selftest", c.dir);
+            println!("  live solve   : python3 '{root}/{}/solve.py' HOST PORT", c.dir);
+            println!("  calibrate    : add --calibrate to dump the raw oracle reply first");
+        }
+        _ => {}
+    }
+    println!();
+}
+
+fn list(json: bool) {
+    let chs = registry();
+    if json {
+        print!("[");
+        for (i, c) in chs.iter().enumerate() {
+            if i > 0 {
+                print!(",");
+            }
+            print!(
+                "{{\"id\":\"{}\",\"name\":\"{}\",\"cat\":\"{}\",\"technique\":\"{}\",\"status\":\"{}\",\"native\":{},\"flag\":{}}}",
+                c.id,
+                c.name,
+                c.cat,
+                c.technique,
+                c.status.tag(),
+                c.native,
+                match c.flag {
+                    Some(f) => format!("\"{}\"", f),
+                    None => "null".into(),
+                }
+            );
+        }
+        println!("]");
+    } else {
+        for c in &chs {
+            println!("{:<5} {:<32} {}", c.id, c.name, c.status.glyph().trim());
+        }
+    }
+}
+
+fn flag(id: Option<&str>) {
+    let chs = registry();
+    match id {
+        Some(id) => match find(&chs, id).and_then(|c| c.flag) {
+            Some(f) => println!("{f}"),
+            None => {
+                eprintln!("ctf: no static flag for '{id}' (run its solver)");
+                std::process::exit(2);
+            }
+        },
+        None => {
+            for c in &chs {
+                if let Some(f) = c.flag {
+                    println!("{:<5} {}", c.id, f);
+                }
+            }
+        }
+    }
+}
+
+fn selftest() -> i32 {
+    let mut fail = 0;
+    let runs: Vec<(&str, Result<String, String>)> = vec![
+        ("nimbus", nimbus::selftest()),
+        ("perceptron", perceptron::selftest(3000)),
+        ("rsa-recon", rsa_recon::selftest()),
+    ];
+    for (name, r) in runs {
+        match r {
+            Ok(msg) => println!("  [PASS] {msg}"),
+            Err(e) => {
+                println!("  [FAIL] {name}: {e}");
+                fail += 1;
+            }
+        }
+    }
+    if fail == 0 {
+        println!("  all native solvers verified.");
+        0
+    } else {
+        println!("  {fail} selftest(s) failed.");
+        1
+    }
+}
+
+fn nimbus_cmd(args: &[String]) {
+    match args.first().map(|s| s.as_str()) {
+        Some("flag") | None => {
+            let f = nimbus::decrypt_flag(&nimbus::KEYS);
+            println!("flag: {f}");
+        }
+        Some("keys") => {
+            for (i, k) in nimbus::KEYS.iter().enumerate() {
+                println!("k{i} = {:#018x}", k);
+            }
+        }
+        Some("verify") => match nimbus::selftest() {
+            Ok(m) => println!("{m}"),
+            Err(e) => {
+                eprintln!("nimbus verify failed: {e}");
+                std::process::exit(1);
+            }
+        },
+        Some("enc") => {
+            if let Some(hx) = args.get(1) {
+                match u64::from_str_radix(hx.trim_start_matches("0x"), 16) {
+                    Ok(x) => println!("{:016x}", nimbus::enc(x, &nimbus::KEYS)),
+                    Err(_) => {
+                        eprintln!("ctf nimbus enc <hex64>");
+                        std::process::exit(2);
+                    }
+                }
+            } else {
+                eprintln!("ctf nimbus enc <hex64>");
+                std::process::exit(2);
+            }
+        }
+        Some(other) => {
+            eprintln!("ctf nimbus [flag|keys|verify|enc <hex64>] (got '{other}')");
+            std::process::exit(2);
+        }
+    }
+}
+
+fn rsa_cmd(args: &[String]) {
+    let Some(path) = args.first() else {
+        eprintln!("ctf rsa-recon <private.key>");
+        std::process::exit(2);
+    };
+    match rsa_recon::recon_file(path) {
+        Ok(fields) => {
+            println!();
+            println!("  RSA key recon — {path}");
+            println!("  {}", BOX_H.repeat(70));
+            println!("  {:<8} {:>5}  {}", "field", "len", "state");
+            for f in fields {
+                println!("  {:<8} {:>5}  {}", f.name, f.len, f.state);
+            }
+            println!();
+        }
+        Err(e) => {
+            eprintln!("ctf rsa-recon: {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn usage() {
+    eprintln!(
+        "ctf — one tool for the CTF repo\n\
+         \n\
+         ctf render                 the operations board (panvim panel render)\n\
+         ctf list [--json]          challenge registry\n\
+         ctf show <id>              details for one challenge\n\
+         ctf flag [id]              recovered flag(s)\n\
+         ctf writeup <id>           print a challenge's writeup\n\
+         ctf recon <id>             walk the RSA key (g1, g2)\n\
+         ctf solve <id>             how to run that challenge's solver\n\
+         ctf selftest               verify all native solvers\n\
+         ctf nimbus [flag|keys|verify|enc <hex64>]   native Nimbus / Furman\n\
+         ctf perceptron             native half-plane separator selftest\n\
+         ctf rsa-recon <key>        walk a corrupted RSA private key\n\
+         \n\
+         ids: g1 g2 g3 bank nx"
+    );
+}
+
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let cmd = args.first().map(|s| s.as_str()).unwrap_or("render");
+    let rest = if args.is_empty() { &[][..] } else { &args[1..] };
+    match cmd {
+        "render" => render(),
+        "list" => list(rest.iter().any(|a| a == "--json")),
+        "show" => {
+            if let Some(id) = rest.first() {
+                show(id);
+            } else {
+                eprintln!("ctf show <id>");
+                std::process::exit(2);
+            }
+        }
+        "flag" => flag(rest.first().map(|s| s.as_str())),
+        "writeup" => match rest.first() {
+            Some(id) => writeup(id),
+            None => {
+                eprintln!("ctf writeup <id>");
+                std::process::exit(2);
+            }
+        },
+        "recon" => match rest.first() {
+            Some(id) => recon(id),
+            None => {
+                eprintln!("ctf recon <id>");
+                std::process::exit(2);
+            }
+        },
+        "solve" => match rest.first() {
+            Some(id) => solve(id),
+            None => {
+                eprintln!("ctf solve <id>");
+                std::process::exit(2);
+            }
+        },
+        "selftest" => std::process::exit(selftest()),
+        "nimbus" => nimbus_cmd(rest),
+        "perceptron" => match perceptron::selftest(3000) {
+            Ok(m) => println!("{m}"),
+            Err(e) => {
+                eprintln!("perceptron selftest failed: {e}");
+                std::process::exit(1);
+            }
+        },
+        "rsa-recon" => rsa_cmd(rest),
+        "-h" | "--help" | "help" => usage(),
+        other => {
+            eprintln!("ctf: unknown command '{other}'\n");
+            usage();
+            std::process::exit(2);
+        }
+    }
+}
