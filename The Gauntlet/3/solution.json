@@ -1,0 +1,18 @@
+{
+  "challenge": "Clouds / Nimbus cipher (picoCTF 2021)",
+  "handouts": ["clouds.py", "clouds3.py", "clouds4.py"],
+  "handouts_note": "all three are byte-identical",
+  "endpoints": [
+    "chatelaine.cylabacademy.net:18549",
+    "chatelaine.cylabacademy.net:15339",
+    "xebec.cylabacademy.net:38831",
+    "xebec.cylabacademy.net:42948"
+  ],
+  "endpoints_note": "all serve the same ./key and ./flag (same challenge behind rotating ports)",
+  "flag_ciphertext": "aed8ab4639466d3a71966e2e770e4637",
+  "flag_plaintext": "19d12c1185055ae2",
+  "flag_wrapper": "none (submit the raw token)",
+  "round_keys": ["747ca051c936ae5d","6d4d88097ee0da2b","d0bcfb256becdf2c","6d4e47522fb44bd1","205bb4c07188a9ac"],
+  "verification": "re-encrypt(flag_plaintext, keys) == flag_ciphertext AND keys satisfy independent known (pt,ct) pairs",
+  "notes": "flag is single-encrypted (notes=[encrypt(flag)]); MAX_NOTE_LEN=512 bytes -> gather pairs in <=30-pair Store calls"
+}

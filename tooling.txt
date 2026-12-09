@@ -1,0 +1,1 @@
+you to observe all implementation in writeups to create toolings that integrate panvim altogether, no need new command in panvim each time, just "CTF" for all . in rust or any language that built in rust. prioritize visual and correctness such as Radar panvim.  
