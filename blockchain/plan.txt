@@ -1,0 +1,54 @@
+xebec.cylabacademy.net:32354
+he lead developer at SecureBank Corp is back, and he's doubling down. After the last "incident," he claims he's patched the vault and created the ultimate, unhackable Ethereum contract. He’s so confident, he’s explicitly taunting the security team to try and break it.
+
+He says, "I've added the checks, I've added the balances. There is no way you can withdraw more than you own."
+
+Your mission: Wipe the smile off his face. Drain the vault down to 0 and force the contract to surrender the flag. Contract: here
+ The eth chain is at:
+
+Eth node address: xebec.cylabacademy.net:32354
+
+CyLab Academy Logo🌙 Dark Mode
+Reentrance Challenge
+
+▼
+Welcome
+Welcome to your private Ethereum CTF instance! Your goal is to exploit the reentrancy vulnerability to drain the internal balance of the target account.
+
+When the bank’s on-chain balance reaches zero, the contract will automatically reveal the hidden flag.
+
+▼
+Contract Details
+Bank Address:
+
+0x6Fd09d4d9795a3e07EdDBD9a82c882B46a5A6deF  Copy
+
+Initial Internal Balance:
+
+10 ETH
+
+▼
+Your Player Account
+Your Address:
+
+0x97870F7F27dA5a887690da21d7Ae48267C6ec249  Copy
+
+Your Private Key:
+
+0xfcf0364c02acd60bdf4cc8c3e8790e881cf69a31fae1b81e4c05eb5e850b936f  Copy
+
+Initial Internal Balance (used for Gas):
+
+5 ETH
+
+▼
+Flag Status
+Flag not revealed yet — drain the bank.
+▼
+Instructions
+Connect to the provided Ethereum node.
+Review the smart contract and identify the vulnerability.
+Deploy an attacker contract using your secret-key account.
+Trigger the exploit and drain the bank’s internal balance.
+This page updates automatically when the flag is revealed.
+This UI is informational only — not part of the attack surface.

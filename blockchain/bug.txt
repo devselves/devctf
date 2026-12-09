@@ -1,0 +1,7 @@
+The bug
+
+- withdraw: call{value} before balances[sender] -= amount → classic reentrancy.
+- -= runs only as recursion unwinds → underflows harmlessly in solc 0.6.12 → no revert → pull more than deposited.
+- Flag gate address(this).balance == 0 checked after each send → cascade lands it on 0, fires inside the deepest frame.
+- receive() withdrew min(1 ETH, bank.balance) → exact-zero for any seed.
+
