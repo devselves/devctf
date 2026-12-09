@@ -18,3 +18,8 @@ node_modules/
 .vscode/
 .idea/
 *.swp
+
+# CTF challenge archives — large, never commit
+source.tar
+**/source.tar
+*.tar
