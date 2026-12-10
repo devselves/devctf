@@ -142,6 +142,19 @@ fn registry() -> Vec<Challenge> {
             solver: "is= custom-element onerror XSS; direct /fan-mail submit, beacon localStorage",
             native: false,
         },
+        Challenge {
+            id: "enc",
+            name: "investigation_encoded_1",
+            cat: "rev",
+            technique: "prefix-code from rodata",
+            origin: "CyLab Academy",
+            status: Status::Solved,
+            flag: Some("encodedkngiflfpdd"),
+            dir: "The Gauntlet/Forensics/investigation_encoded_1",
+            writeup: "The Gauntlet/Forensics/investigation_encoded_1/WRITEUP.md",
+            solver: "objdump .rodata tables + python greedy prefix decode (solve.py)",
+            native: false,
+        },
     ]
 }
 
@@ -343,6 +356,14 @@ fn solve(id: &str) {
             println!("  deliver      : POST it directly to /fan-mail (accepts localhost; full bot window)");
             println!("  host         : cloudflared --protocol http2 (QUIC blocked); flag in localStorage.username");
             println!("  repro        : bash '{root}/{}/solve.sh' CHAL_HOST:PORT YOUR_HOST_URL", c.dir);
+        }
+        "enc" => {
+            println!("  recon        : nm <bin> | grep ' [TtRr] '   (secret@0x2020, matrix@0x2060)");
+            println!("  tables       : objdump -s -j .rodata <bin>   (secret=37B pool, matrix=27 pairs)");
+            println!("  structure    : matrix (len,off); off=cumsum(len); codeword=secret[off:off+len] MSB-first");
+            println!("  alphabet     : isValid -> a-z + space = 27 ; idx = char-'a', space->26");
+            println!("  decode       : python3 -I '{root}/{}/solve.py'  (greedy prefix, prefix-free)", c.dir);
+            println!("  verify       : re-encode the plaintext -> reproduces output byte-for-byte");
         }
         _ => {}
     }
