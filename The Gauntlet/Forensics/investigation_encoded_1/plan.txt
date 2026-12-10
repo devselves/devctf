@@ -1,0 +1,10 @@
+What can you make of this? We have recovered a binary
+ and 1 file: image01
+. See what you can make of it. NOTE: The flag is not in the normal academy{XXX} format.
+Work out how big the alphabet is before you work out anything else. The program lowercases its input and then rejects some characters outright, telling you so on standard error. Feeding it single characters, one at a time, tells you exactly which ones it will accept, and the count you end up with should match the size of one of the constant tables in the binary.
+
+There are two constant arrays and they are not doing the same job. One is a flat block of bytes with no visible structure. The other is a table of integer pairs, and the pairs are related to each other: read the two columns against one another and you should be able to say what the second column is computed from. That relationship also tells you, without reading any code, exactly how many bits the first array is expected to supply.
+
+Because the slices have different lengths and nothing separates them, decoding only works if no slice is a prefix of another. Check that property on your expanded table before you decode anything. If it holds, you can walk the bitstream from the front taking the shortest slice that matches at each step, and never have to backtrack. If it does not hold, you have read the table the wrong way round.
+
+
