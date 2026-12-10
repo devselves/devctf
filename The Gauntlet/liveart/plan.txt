@@ -1,0 +1,8 @@
+http://xebec.cylabacademy.net:23352
+
+The site has a page for submitting a broadcast link, and an admin bot opens whatever URL you submit. The flag is the admin's own stored username, held in its browser at http://localhost:4000
+
+Browser storage is per-origin. A page you host cannot read localhost:4000's storage. Whatever reads the flag must be JavaScript executing on the localhost:4000 origin, so the plan is to make the bot run your code there rather than on your own page.
+One route renders user-controlled data into the page. Read the client source for the view that takes parameters out of the URL and passes them straight to an element.
+Putting an event-handler attribute in that data does not work at first, because the framework refuses to emit handler attributes for elements it treats as standard HTML. It treats an element as a custom element under one specific condition. https://html.spec.whatwg.org/multipage/custom-elements.htmlThe bot visits your page, then your page must send it onward to the vulnerable URL on localhost:4000. A top-level navigation discards your page's variables, but one property of the window survives a cross-origin navigation. Use it to carry the code that reads storage and beacons the value back to your host on port 80.
+
