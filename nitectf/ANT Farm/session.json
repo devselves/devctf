@@ -1,0 +1,34 @@
+{
+ "tapA": [
+  "you splice into the line. the carrier settles.",
+  "P 0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5",
+  "Q 0x4a8be5be18579eb1780c607a06045a7cc916867e8a369dc3cf7ab0499e9bc656 0x5a633623377b207ab78c62142f82f940a0f9c70045f860aa0e2e163cbc1d5501"
+ ],
+ "tapB": [
+  "you splice into the line. the carrier settles.",
+  "P 0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5",
+  "Q 0xdf1e3ee53ec05efd775e8247d650481f200e3434e70d8eab778141b90f32aa91 0x2a0953855ff3a4c599caa552afd062a8d1b2f167f3d6d0d859f49e4e2b077113"
+ ],
+ "leaks": [
+  "out 0xcc4fb8b7e6a9f2357bc6c8096ebf26a0e94f133faa310748f8e56817be65",
+  "out 0x2d154ff92102dc158c197da7bd743c898b3a60a5247c2e2fbd1c2ab9e0e7",
+  "out 0xedbbf82257ea55f955318d99805a47a99b7385ff50038359fc39e1bab0ca"
+ ],
+ "bob": [
+  "bob picks up. a handshake runs over the line before either of you speaks.",
+  "G 0x2130672f40c4a0d6983100047c3bb14d99ccf76ae9722735fdb0bf6f68f88160 0x81e5ec7952b7a741b169fc92d0c31bd33e6874361c33a699fb563cfdaf63de23",
+  "B 0x816b90364993c2ca9f12924e787732718fecd8e5f005540782deb743b7a8c69 0x3b4c8f3182c008da88b831b80a40255cde0e7e5eb9eb6417e43f7df76bc766f2",
+  "ct ec9e1ca835cc9b11be457fb8b28ef2"
+ ],
+ "sign1": [
+  "no answer. the line goes to voicemail. leave your message for bob.",
+  "bob's answering machine signs your message and hangs up.",
+  "msg 41",
+  "r 0x7c3b8707b01e7e4bb7ceb0a1ef999b36fbf42668d84c1770840c375108131a57",
+  "s 0x3a1aa49904aedde5676fc25b3443d18dc21e05c2b5bfa1640ed88b4fa8f3eda7"
+ ],
+ "sign2": [
+  "no answer. the line goes to voicemail. leave your message for bob.",
+  "the answering machine's tape is full. bob will never hear it."
+ ]
+}

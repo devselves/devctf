@@ -1,0 +1,3 @@
+2 bytes of uncertainty was never enough to keep NSA out of everything that follows
+https://instancer.challsa.nitectf.com/challenge/antfarm
+ncat --ssl antfarm-8fb455f76e02fe12.challsa.nitectf.com 1337
