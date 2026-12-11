@@ -155,6 +155,19 @@ fn registry() -> Vec<Challenge> {
             solver: "objdump .rodata tables + python greedy prefix decode (solve.py)",
             native: false,
         },
+        Challenge {
+            id: "ant",
+            name: "ANT Farm",
+            cat: "crypto",
+            technique: "Dual_EC backdoor + biased-nonce ECDSA",
+            origin: "niteCTF 2026 · ANT Farm",
+            status: Status::Solved,
+            flag: Some("nite{y0ur_rn6_b3l0n65_70_7h3m}"),
+            dir: "nitectf/ANT Farm",
+            writeup: "nitectf/ANT Farm/WRITEUP.md",
+            solver: "BSGS small-e Dual_EC backdoor; pairing-DH decrypt f1 + 1-sig ECDSA d_top brute f2 (solve.py)",
+            native: false,
+        },
     ]
 }
 
@@ -364,6 +377,17 @@ fn solve(id: &str) {
             println!("  alphabet     : isValid -> a-z + space = 27 ; idx = char-'a', space->26");
             println!("  decode       : python3 -I '{root}/{}/solve.py'  (greedy prefix, prefix-free)", c.dir);
             println!("  verify       : re-encode the plaintext -> reproduces output byte-for-byte");
+        }
+        "ant" => {
+            println!("  rng          : Dual_EC_DRBG — step s_{{k+1}}=x(s_k·P), out o_k=x(s_k·Q); P=G256");
+            println!("  backdoor     : per-tap Q, but SMALL e with G=e·Q — BSGS G over base Q (tapB e=721233)");
+            println!("  predict      : output pt R_k (brute 16 low bits) -> s_{{k+1}}=x(e·R_k) -> march outputs");
+            println!("  f1 (pairing) : predict o4,o5 -> _a,keph; shared = tate(B, warp(G))^keph  (no dB needed)");
+            println!("                 reduced-tate exp (p^2-1)/ORD in GF(p^2); key=sha256(pack(shared))[:16]; AES-CTR");
+            println!("  f2 (ecdsa)   : only 1 sig; nonce k=(d_top<<236)+ck, d_top=d2>>100, ck from the chain");
+            println!("                 brute d_top in [0,2^20), solve d_low, keep unique d_low<2^100 -> d2 (=f2)");
+            println!("  capture      : python3 '{root}/{}/session.py'   (taps, 3 leaks, G/B/ct, spends 1 sig)", c.dir);
+            println!("  solve        : python3 '{root}/{}/solve.py'      (session.json -> both halves + flag)", c.dir);
         }
         _ => {}
     }
