@@ -181,6 +181,19 @@ fn registry() -> Vec<Challenge> {
             solver: "disasm 283B Osaka machine; LOG0 = keccak256(K)^CONST, K=calldata[2:4]; brute 16-bit K (brute.py)",
             native: false,
         },
+        Challenge {
+            id: "hook",
+            name: "Hook's Exchange Services",
+            cat: "chain",
+            technique: "hook rebate wrong-token -> flash drain",
+            origin: "niteCTF 2026 · Hook's Exchange Services",
+            status: Status::Solved,
+            flag: Some("nite{y0u_s70le_fr0m_c4p741n_h00k_r3sp3ct}"),
+            dir: "nitectf/Hook'sExchangeServices",
+            writeup: "nitectf/Hook'sExchangeServices/WRITEUP.md",
+            solver: "RewardHook rebate sized in input token, paid in output token; zero-capital flash drain (Exploit.sol)",
+            native: false,
+        },
     ]
 }
 
@@ -409,6 +422,16 @@ fn solve(id: &str) {
             println!("  key insight  : gas maze only GATES the log; content depends on 16-bit K alone");
             println!("  disasm       : python3 -I '{root}/{}/solve/disasm.py' '{root}/{}/handout/bytecode.txt'", c.dir, c.dir);
             println!("  solve        : cd '{root}/{}/solve' && PYTHONPATH=. python3 brute.py  -> K=0x0fe4", c.dir);
+        }
+        "hook" => {
+            println!("  target       : isSolved() == weth.balanceOf(vault) < 1 ether; pool 100 WETH / 100000 NITE");
+            println!("  bug          : RewardHook rebate = amtIn*fee/1e6/2 (INPUT token) but Vault credits it in OUTPUT token");
+            println!("  leverage     : NITE->WETH swap mints a WETH rebate ~1000x value; reserves unchanged (phantom)");
+            println!("  flash        : unlock() needs all deltas=0; zero capital, only takes (no settle/approvals)");
+            println!("  seq          : swap NITE->WETH X=66430; swap WETH->NITE Y~40.083; take NITE resid; take WETH -> vault 0.595");
+            println!("  verify       : cd '{root}/{}/exploit' && forge install foundry-rs/forge-std && forge test -vv", c.dir);
+            println!("  sim          : python3 -I '{root}/{}/exploit/sim/solve_search.py'", c.dir);
+            println!("  live         : SETUP=<addr> forge script script/Run.s.sol --rpc-url $RPC_URL --private-key $PRIVKEY --broadcast");
         }
         _ => {}
     }
