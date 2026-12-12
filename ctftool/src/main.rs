@@ -168,6 +168,19 @@ fn registry() -> Vec<Challenge> {
             solver: "BSGS small-e Dual_EC backdoor; pairing-DH decrypt f1 + 1-sig ECDSA d_top brute f2 (solve.py)",
             native: false,
         },
+        Challenge {
+            id: "gas",
+            name: "Gas Mirage",
+            cat: "evm-rev",
+            technique: "log content separable from gas maze -> brute K",
+            origin: "niteCTF 2026 · Gas Mirage",
+            status: Status::Solved,
+            flag: Some("nite{b0ul3vard_0f_br0k3n_0pc0de5}"),
+            dir: "nitectf/Gas Mirage",
+            writeup: "nitectf/Gas Mirage/WRITEUP.md",
+            solver: "disasm 283B Osaka machine; LOG0 = keccak256(K)^CONST, K=calldata[2:4]; brute 16-bit K (brute.py)",
+            native: false,
+        },
     ]
 }
 
@@ -388,6 +401,14 @@ fn solve(id: &str) {
             println!("                 brute d_top in [0,2^20), solve d_low, keep unique d_low<2^100 -> d2 (=f2)");
             println!("  capture      : python3 '{root}/{}/session.py'   (taps, 3 leaks, G/B/ct, spends 1 sig)", c.dir);
             println!("  solve        : python3 '{root}/{}/solve.py'      (session.json -> both halves + flag)", c.dir);
+        }
+        "gas" => {
+            println!("  machine      : 283B Osaka EVM; entry CALLER==ADDRESS -> inner(0xcb), else outer");
+            println!("  mirage       : jump target = (A ^ gasDelta ^ 0x1ce0)&0xffff; delta=MSTORE mem-expand cost");
+            println!("  log          : LOG0 content = keccak256(K)^CONST ++ (keccak256(h1)[0]^0xcd); K=calldata[2:4]");
+            println!("  key insight  : gas maze only GATES the log; content depends on 16-bit K alone");
+            println!("  disasm       : python3 -I '{root}/{}/solve/disasm.py' '{root}/{}/handout/bytecode.txt'", c.dir, c.dir);
+            println!("  solve        : cd '{root}/{}/solve' && PYTHONPATH=. python3 brute.py  -> K=0x0fe4", c.dir);
         }
         _ => {}
     }
