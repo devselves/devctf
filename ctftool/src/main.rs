@@ -194,6 +194,19 @@ fn registry() -> Vec<Challenge> {
             solver: "RewardHook rebate sized in input token, paid in output token; zero-capital flash drain (Exploit.sol)",
             native: false,
         },
+        Challenge {
+            id: "coin",
+            name: "nitecoin",
+            cat: "chain",
+            technique: "reentrancy + permissionless bridge retry",
+            origin: "niteCTF 2026 · nitecoin",
+            status: Status::Solved,
+            flag: Some("nite{br0_y0u_r0bbed_n0w_m3_1m_s4d}"),
+            dir: "nitectf/nitecoin",
+            writeup: "nitectf/nitecoin/WRITEUP.md",
+            solver: "releaseCollateral sends ETH pre-decrement; retryDelivery() replays pending -> double 5-ETH release (Exploit.sol)",
+            native: false,
+        },
     ]
 }
 
@@ -431,6 +444,16 @@ fn solve(id: &str) {
             println!("  seq          : swap NITE->WETH X=66430; swap WETH->NITE Y~40.083; take NITE resid; take WETH -> vault 0.595");
             println!("  verify       : cd '{root}/{}/exploit' && forge install foundry-rs/forge-std && forge test -vv", c.dir);
             println!("  sim          : python3 -I '{root}/{}/exploit/sim/solve_search.py'", c.dir);
+            println!("  live         : SETUP=<addr> forge script script/Run.s.sol --rpc-url $RPC_URL --private-key $PRIVKEY --broadcast");
+        }
+        "coin" => {
+            println!("  target       : isSolved() == vault.balance == 0; vault holds 10 ETH, locked[BORROWER]=5");
+            println!("  bug1         : Vault.releaseCollateral sends ETH to liquidator BEFORE `locked -= amount` (CEI violation)");
+            println!("  bug2         : Bridge.retryDelivery() is permissionless; replays `pending` until a delivery clears it");
+            println!("  seq          : flashLoan 10000 NITE -> liquidate(BORROWER) -> 5-ETH release");
+            println!("                 in receive(): bridge.retryDelivery() -> 2nd 5-ETH release (locked still reads 5) -> vault 0");
+            println!("  capital      : NITE debt flash-loaned and repaid inside liquidate (zero capital)");
+            println!("  verify       : cd '{root}/{}/exploit' && forge install foundry-rs/forge-std && forge test -vvv", c.dir);
             println!("  live         : SETUP=<addr> forge script script/Run.s.sol --rpc-url $RPC_URL --private-key $PRIVKEY --broadcast");
         }
         _ => {}
