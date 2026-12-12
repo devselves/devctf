@@ -1,0 +1,10 @@
+const crypto=require("crypto"),fs=require("fs");
+const d=JSON.parse(fs.readFileSync(process.argv[2],"utf8"));
+const slot=d.header.slots.find(s=>s.type===1);const hx=h=>Buffer.from(h,"hex");
+const pw=process.argv[3];
+const dk=crypto.scryptSync(Buffer.from(pw,"utf8"),hx(slot.salt),32,{N:slot.n,r:slot.r,p:slot.p,maxmem:268435456});
+const dc=crypto.createDecipheriv("aes-256-gcm",dk,hx(slot.key_params.nonce));dc.setAuthTag(hx(slot.key_params.tag));
+const mk=Buffer.concat([dc.update(hx(slot.key)),dc.final()]);
+const p=d.header.params;const dc2=crypto.createDecipheriv("aes-256-gcm",mk,hx(p.nonce));dc2.setAuthTag(hx(p.tag));
+const plain=Buffer.concat([dc2.update(Buffer.from(d.db,"base64")),dc2.final()]).toString("utf8");
+console.log(JSON.stringify(JSON.parse(plain),null,1));
