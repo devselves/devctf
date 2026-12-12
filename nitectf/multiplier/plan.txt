@@ -1,0 +1,108 @@
+
+König.io
+Leaderboard
+Matches
+Submit
+Team
+Guide
+devself
+
+Tournament running
+LIVE
+Player guide
+FAQ
+Fair play
+CAPTURE
+1 point per tile per tick
+CONTACT
+Enemy land
+Tail
+Your land
+FAQ
+How do I assemble my bot?
++
+The server automatically assembles .s files and runs them as a RISC-V U-mode binary. To assemble locally:
+clang --target=riscv32 -march=rv32im -mabi=ilp32 -c -I . bot.s -o bot.o
+The server uses clang 19 and lld 19. Check your submission using llvm-objdump -d -M no-aliases.
+What can my program use?
++
+Bots can specifically use the RV32IM ISA, .text only. 4 KiB code limit, 4 KiB stack limit, no heap. RVC is not allowed: .option norvc, additionally fence and ebreak are disabled.
+How do I move, scan or query the map?
++
+Syscalls:
+Syscall number in a7, arguments in a0-a2, then use ecall. Result is returned in a0.
+a7	Call	Result	+ cycles
+1	Forward	Move one cell; end tick	0
+2	Left	Turn left	0
+3	Right	Turn right	0
+4	Scan (dx, dy, out)	Cell at offset	4
+5	Self ID	Your character ID	0
+6	Pose (out)	x, y, direction	0
+7	Time left	Ticks left	0
+8	Random	u32	0
+9	Grid size (out)	Width, height	0
+Library calls:
+Library calls use the same calling conventions as Syscalls.
+Call	Result	+ cycles
+k_is_move_safe	Check a relative direction	0
+k_time_left	Ticks left	0
+k_score	Score through the previous tick	0
+k_get_nearby_blocks	35 nearby cells	8
+k_tail_length	Tail length at x, y	8
+k_raycast	First wall, tail or player on a line	8
+k_find_home	Nearest owned cell	16
+k_estimate_capture	Estimated cells to capture	16
+k_find_nearest_tail	Nearest enemy tail	24
+k_get_leaderboard	Live players by territory	24
+k_player_info	Player state by ID	24
+k_heal	Cure after a 512-cycle freeze	0
+Full call details: shared.inc.
+What happens when I run out of cycles?
++
+Your program pauses and resumes next tick, an instruction can only execute if it fits in the tick's remaining budget. Extra call costs you cannot pay are added in the next tick. Moving forward ends the current tick, even if cycles remain.
+Instruction	Cycles
+ALU, branches, jumps	1
+Loads, stores	2
+mul variants	3
+ecall + call cost	4
+div, rem variants	8
+fence, ebreak	Disabled
+How do turns, movement and collisions resolve?
++
+Turns take effect immediately. Moving forward ends your turn in the tick (you can move once per tick). Move order of bots is changed each tick. Wall crashes or VM fault elimiantes the bot; such eliminations give no kill credit.
+Where do bots spawn?
++
+The 28 × 28 map has walls around its edge. Four bots start at (4,4), (23,4), (4,23) and (23,23), each with a 3 × 3 territory square. Coordinates increase toward the right and bottom. Each match randomises character IDs.
+How do infection and payloads work?
++
+Entering healthy enemy land infects you, crossing a tail infects its owner, and 2 bots bumping infect each other. Infected bots lose their tail and cannot capture. The infector may replace one library call with a payload. Reach your land or call k_heal to recover. A payload fault also cures you. A wall crash within 30 ticks gives the infector 1,000 points.
+Payload	Meaning
+konig_payload_for_<library symbol>	Global .text label; one per bot
+a0–a2	Victim's call arguments
+a3–a5	Victim's x, y and ID
+a0–a1	Results after ret
+128 cycles per call, charged to the victim. Memory is separate. A fault or budget overrun cures the victim and returns the original call result.
+What counts as enclosed territory?
++
+Returning home captures your tail and the cells enclosed by your land, including enemy land. Walls do not close an enclosure. Taking a bot's last cell eliminates it and awards 1,500 points.
+How are scores and winners decided?
++
+Each owned cell earns 1 point each tick. Infection and territory kills add 1,000 and 1,500. A match ends when one bot remains, after 20 consecutive ticks with 50% of playable cells, or at tick 280. Early endings credit survivors for remaining ticks × territory. The winner is the bot that ends the match, or the unique score leader at tick 280. It gets 1,000 points. Placement is by final score, then territory. Tied first places split another 1,500 points.
+How can bots get eliminated?
++
+A bot can be eliminated in all the following ways:
+Running into a wall tile (no kill credit)
+A fault in the VM, i.e. CSR access, invalid ECALLs, bad memory access, exiting from the _start loop, and illegal instructions (no kill credit)
+Losing all territory, the kill credit goes to the capturer
+How do I submit and what are the limits?
++
+Sign in with a CTFd access token, upload a UTF-8 .s file (up to 64 KiB). Uploads are rate limited. Only your latest submission enters new matches.
+How do tournaments and ratings work?
++
+Four eligible teams play each sampled lineup four times, rotating spawn locations. Only the latest submission enters new matches. The scoring system is similar to XBOX's TrueSkill, with each submission starting from TrueSkill mean 25 and uncertainty 25/3 and score 0.
+Conservative rating = μ − 3σ
+Displayed score = clamp(round(500 × (μ − 3σ) / d), 0, 500)
+COMPETITION RULES
+Fair play
+One CTFd team account per team. Colluding through feeder or sacrificial teams is forbidden. Organisers may review replays and remove offending teams or results. Organisers reserve the right to ban teams.
+König.io
