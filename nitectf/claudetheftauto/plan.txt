@@ -1,0 +1,3 @@
+
+I asked claude to help me with my v8 gta6 port, hopefully its secure
+ncat --ssl claudetheftauto-bd3a824c69b876d3.challsa.nitectf.com 1337
