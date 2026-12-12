@@ -220,6 +220,19 @@ fn registry() -> Vec<Challenge> {
             solver: "44 cairns leak low 4 bits of raw LCG states; fplll BKZ-30 recovers x0 = seed (solve/solve.py, run on ipanlinux)",
             native: false,
         },
+        Challenge {
+            id: "rom",
+            name: "BrokenRom",
+            cat: "rev",
+            technique: "digest-forced ROM repair -> time()-seeded XOR-chain cipher",
+            origin: "niteCTF 2026 · BrokenRom",
+            status: Status::Solved,
+            flag: Some("nite{Bru71n_4w4y}"),
+            dir: "nitectf/BrokenRom",
+            writeup: "nitectf/BrokenRom/WRITEUP.md",
+            solver: "fix sectionB via baked-in sha256 brute; bit-exact VM interp; encoder cipher out[i]=out[i-1]^S_R[in[i]] with time()-seeded sbox; brute seed T=1795326274 -> invert vs masks + sha256 (solve/03_recover_flag.py)",
+            native: false,
+        },
     ]
 }
 
@@ -476,6 +489,17 @@ fn solve(id: &str) {
             println!("  solve        : y_j = C_j*y_0 + D_j mod p, centred + Kannan embedding, fplll BKZ-30 (dim 45, <1 s)");
             println!("  run          : ssh ipanlinux 'cd ~/monolith && python3 -I solve.py handout/chal.wrld'");
             println!("  verify       : worldgen 2ba87cda024ebde7d61c00e402f00280 regen.wrld -> decompressed == chal (909592 B)");
+        }
+        "rom" => {
+            println!("  layer1 fix   : broken=orig^mask; i<17 mask=f(encflag[i]), i>=17 mask=f(pcg64); sectionA leaks low nibbles");
+            println!("                 baked-in sha256(sectionB)=6473017a.. forces ~2.9e12 high-nibble brute -> fixed.nte");
+            println!("  layer2 vm    : self-permuting register VM; bit-exact interp (time() low-32 seed; CMP greater-flag 0x8)");
+            println!("  layer3       : fixed ROM is an ENCODER (flag.txt->encflag); TracerPid anti-debug (LD_PRELOAD status redirect)");
+            println!("  cipher       : out[i]=out[i-1]^S_R[in[i]], IV=0; rand() once -> R; S_R = time()-seeded 64-sbox over [A-Za-z0-9_{{]");
+            println!("  break        : brute time() via f(enc(\"nite{{\",T)[0:5])==masks -> T=1795326274 (~17d before mtime)");
+            println!("  fix+build    : python3 -I solve/01_fix_rom_masks.py; 01b/01c (gcc brute); 01d_rebuild_fixed_rom.py");
+            println!("  recover      : python3 -I '{root}/{}/solve/03_recover_flag.py' 1795326274 '{root}/{}/BrokenRom/flag.sha256'", c.dir, c.dir);
+            println!("  verify       : python3 -I solve/cipher_closedform.py (self-test); printf %s nite{{Bru71n_4w4y}} | sha256sum == dac067921f..");
         }
         _ => {}
     }
