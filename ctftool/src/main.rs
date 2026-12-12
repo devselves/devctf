@@ -207,6 +207,19 @@ fn registry() -> Vec<Challenge> {
             solver: "releaseCollateral sends ETH pre-decrement; retryDelivery() replays pending -> double 5-ETH release (Exploit.sol)",
             native: false,
         },
+        Challenge {
+            id: "mono",
+            name: "Monolith",
+            cat: "rev",
+            technique: "unhashed feature seed -> truncated mod-p LCG -> lattice (BKZ)",
+            origin: "niteCTF 2026 · Monolith",
+            status: Status::Solved,
+            flag: Some("nite{2ba87cda024ebde7d61c00e402f00280}"),
+            dir: "nitectf/Monolith",
+            writeup: "nitectf/Monolith/WRITEUP.md",
+            solver: "44 cairns leak low 4 bits of raw LCG states; fplll BKZ-30 recovers x0 = seed (solve/solve.py, run on ipanlinux)",
+            native: false,
+        },
     ]
 }
 
@@ -455,6 +468,14 @@ fn solve(id: &str) {
             println!("  capital      : NITE debt flash-loaned and repaid inside liquidate (zero capital)");
             println!("  verify       : cd '{root}/{}/exploit' && forge install foundry-rs/forge-std && forge test -vvv", c.dir);
             println!("  live         : SETUP=<addr> forge script script/Run.s.sol --rpc-url $RPC_URL --private-key $PRIVKEY --broadcast");
+        }
+        "mono" => {
+            println!("  target       : recover the 128-bit worldgen seed behind chal.wrld; flag = nite{{<seed hex>}}");
+            println!("  bug          : feature entry 3 has mode 4 (&3 = 0) -> no SipHash; LCG x0 = (hi:lo^salt) mod 2^128-159");
+            println!("  leak         : each cairn = low 4 bits of a raw LCG state (cap height + carved arm); 44 cairns = 176 bits");
+            println!("  solve        : y_j = C_j*y_0 + D_j mod p, centred + Kannan embedding, fplll BKZ-30 (dim 45, <1 s)");
+            println!("  run          : ssh ipanlinux 'cd ~/monolith && python3 -I solve.py handout/chal.wrld'");
+            println!("  verify       : worldgen 2ba87cda024ebde7d61c00e402f00280 regen.wrld -> decompressed == chal (909592 B)");
         }
         _ => {}
     }
