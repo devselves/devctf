@@ -246,6 +246,19 @@ fn registry() -> Vec<Challenge> {
             solver: "headless WASM harness; reverse gate-pass rule + dynamics + bots' velocity-target steering law (func29/func32); CEM-tune a fumble-free teacher (17 s/gate, wins); behavior-clone + DAgger into the 128-128-128-4 tanh MLP; serialize DRONEPOL .bin stamped with the live round_id (policy round-agnostic, make_bin.mjs re-stamps); user uploads with CTFd token",
             native: false,
         },
+        Challenge {
+            id: "gob2",
+            name: "The Gardens of Babylon II",
+            cat: "rev",
+            technique: "per-instance re-encoded alien ISA -> anchor + beam-search codebook recovery -> SSA invert of a Feistel/ARX check",
+            origin: "niteCTF 2026 · The Gardens of Babylon II",
+            status: Status::Solved,
+            flag: Some("nite{1_r34d_4_t0ngu3_th4t_d13d_w1th_m3}"),
+            dir: "nitectf/gardens-of-babylon II",
+            writeup: "nitectf/gardens-of-babylon II/WRITEUP.md",
+            solver: "solve/n26.py: banner->PRINT, read phase->LDI/IN/OP2/STORE, branch->BR, constrained beam for the 8 ALU ops + LOAD, structural roles, fixpoint inversion; 300/300 CHECK OK, RUN 6/6 ~0.1 s each (run on ipanlinux)",
+            native: false,
+        },
     ]
 }
 
@@ -530,6 +543,16 @@ fn solve(id: &str) {
             println!("  serialize    : node make_bin.mjs policy.bin  (fetches live /api/round, stamps round_id to match X-Round-Id)");
             println!("  upload       : policy round-agnostic; rounds roll fast (~min) -> re-stamp RIGHT BEFORE upload; user uploads w/ CTFd token");
             println!("  verify       : node verify.mjs policy.bin <round> <wasm>  -> parses .bin, checks FNV, re-evals obs-only from the bin");
+        }
+        "gob2" => {
+            println!("  service      : ncat --ssl thegardensofbabylonii.challsa.nitectf.com 1337 ; PRACTICE/CHECK unlimited, RUN = 6 x 20 s");
+            println!("  machine      : bitstream ISA, random 3-6 bit prefix-code opcodes per instance; r3 regs; i8/i6/i64/t16 operands");
+            println!("  isa          : PRINT HALT LDI IN OP2(rA=rA>>8|rT<<56) STORE LOAD BR(jnz t16) MOV XOR OR ADD SUB MUL SHR ROL");
+            println!("  anchors      : banner -> PRINT; WELCOME/DENIED gap -> HALT; DENIED bit offset as t16 -> BR; read phase -> LDI/IN/OP2/STORE");
+            println!("  beam         : 6x[r,r] + 2x[r,i6] + LOAD; score def-before-use, LDI consumed, LOAD from stored slot; must land on BR");
+            println!("  roles        : OR->acc; MOV/SHR/XOR from t=x;t>>=k;x^=t; other i6 = ROL; odd consts = MUL; ADD/SUB tried both");
+            println!("  invert       : SSA over 4 LE key words, fixpoint fwd-eval + backward inverse; key must be printable n26{{...}}");
+            println!("  run          : ssh ipanlinux 'cd ~/gob2 && python3 -I bench.py 1000 1300 && python3 -I run.py'");
         }
         _ => {}
     }
