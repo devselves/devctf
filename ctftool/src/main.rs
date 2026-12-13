@@ -268,11 +268,11 @@ fn registry() -> Vec<Challenge> {
             cat: "foren",
             technique: "Windows memory forensics (vol3): DLL-sideload + LOLBin chain, DKOM-hidden proc, token theft, BYOVD device/SD analysis",
             origin: "niteCTF 2026 · Vice City",
-            status: Status::InProgress,
-            flag: None,
+            status: Status::Solved,
+            flag: Some("nite{4ll_y0u_h4d_7o_w45_g37_0n_7h3_d4mn_7r41n_CJ}"),
             dir: "nitectf/Vice ciy",
             writeup: "nitectf/Vice ciy/NOTES.md",
-            solver: "5GB Win11 dump; 11-question TLS quiz (solver/quiz.py replays answers, server retries wrong Q). Q1-Q7 CONFIRMED (Zone.Identifier referrer, snmpapi.dll TimeDateStamp, BGInfo OriginalFilename, rundll32/amdfwtk LOLBin, FILE_DEVICE_SECURE_OPEN, hidden cmd 7592 EPROCESS, lsass token). Q8 BLOCKED: BiosToolCommonDriver device 0x9387c9217e10 confirmed but its SD field is 0x0 and quiz rejects every null-SD form (18 tried); untested lead = full-image scan for a hidden 2nd device w/ non-null SD. All on ipanlinux (~/vicecity, vol3 venv). See NOTES.md",
+            solver: "5GB Win11 dump; 11-question TLS quiz (solver/quiz.py replays answers, server retries wrong Q). ALL 11 CONFIRMED: Q1-7 (Zone.Identifier referrer, snmpapi.dll TimeDateStamp, BGInfo OriginalFilename, rundll32/amdfwtk LOLBin, FILE_DEVICE_SECURE_OPEN, hidden cmd 7592 EPROCESS, lsass token); Q8 device_SD = 0x9387c9217e10_0xdf0ba64fe660 (SD is in _DEVICE_OBJECT.SecurityDescriptor at body+0x110, NOT the object header which is 0 — that was the long block); Q9 0x222030 (MmMapIoSpace write IOCTL); Q10 0x31657308 (phys addr of hidden _EPROCESS.Token @+0x248); Q11 index 5 (cleared SysmonDrv slot in PspCreateProcessNotifyRoutine). All on ipanlinux (~/vicecity, vol3 venv). See NOTES.md",
             native: false,
         },
     ]
@@ -576,7 +576,7 @@ fn solve(id: &str) {
             println!("  run          : ssh ipanlinux 'cd ~/gob2 && python3 -I bench.py 1000 1300 && python3 -I run.py'");
         }
         "vice" => {
-            println!("  STATUS       : IN PROGRESS — Q1-Q7 confirmed, Q8 blocked, Q9-Q11 unseen (quiz is sequential)");
+            println!("  STATUS       : SOLVED — all 11 confirmed -> nite{{4ll_y0u_h4d_7o_w45_g37_0n_7h3_d4mn_7r41n_CJ}}");
             println!("  service      : ncat --ssl vicecity.challsa.nitectf.com 1337 — 11-question quiz, all correct -> flag");
             println!("  handout      : 5GB Win11 build-26100 memory.raw (Proton Drive); all vol3 work on ssh ipanlinux ~/vicecity");
             println!("  harness      : solver/quiz.py replays an answers file line-by-line; server RE-ASKS same Q on wrong answer (stack guesses)");
@@ -586,13 +586,16 @@ fn solve(id: &str) {
             println!("  Q2 timestamp : 0x6b19513d   (snmpapi.dll COFF TimeDateStamp; PE carved from raw after host exit)");
             println!("  Q3 origname  : BGInfo.exe   (validator.exe version-resource OriginalFilename)");
             println!("  Q4 lolbin    : rundll32.exe,amdfwtk.dll,AMDFirmwareInit");
-            println!("  Q5 flag      : FILE_DEVICE_SECURE_OPEN   (missing device characteristic)");
+            println!("  Q5 charflag  : FILE_DEVICE_SECURE_OPEN   (missing device characteristic)");
             println!("  Q6 eprocess  : 0x9387c9f330c0   (hidden cmd 7592; psscan not pslist)");
             println!("  Q7 token     : lsass.exe   (whose SYSTEM token 7592 now holds)");
-            println!("  Q8 BLOCKED   : device 0x9387c9217e10 (BiosTool) confirmed 6 ways; its OBJHDR SD field = 0x0 (raw-verified)");
-            println!("                 quiz wants device_SD with non-null SD; 18 formats rejected. driver DOES set a DACL via");
-            println!("                 ZwSetSecurityObject gated by test al,0x2. untested: full-image scan for a hidden 2nd device.");
-            println!("  resume       : nitectf/Vice ciy/NOTES.md has every proof, the 7 answers, and all rejected Q8 forms");
+            println!("  Q8 dev_SD    : 0x9387c9217e10_0xdf0ba64fe660   KEY: SD is in _DEVICE_OBJECT.SecurityDescriptor @ body+0x110,");
+            println!("                 NOT the object header (which is 0 for IoCreateDevice devices). SD parses: SYSTEM+Admins full.");
+            println!("  Q9 ioctl     : 0x222030   (worker 0x1400031a0 calls MmMapIoSpace then rep movs INTO mapped phys = write)");
+            println!("  Q10 phys     : 0x31657308   (phys of hidden _EPROCESS.Token @+0x248; vol3 layer.mapping VA->PA)");
+            println!("  Q11 slot     : 5   (PspCreateProcessNotifyRoutine hole = SysmonDrv's cleared process-create callback)");
+            println!("  plugins      : solver/plugins/{{sdcheck,sdparse,tokpa,pspidx}}.py  (ISF offsets, SD parse, VA->PA, array dump)");
+            println!("  writeup      : nitectf/Vice ciy/NOTES.md has every proof and the winning solver/ans_SOLVED.txt");
         }
         _ => {}
     }

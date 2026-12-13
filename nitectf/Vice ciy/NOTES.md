@@ -1,4 +1,6 @@
-# Vice City (niteCTF) — Windows memory-forensics quiz — STATUS: 7/11, Q8 blocked
+# Vice City (niteCTF) — Windows memory-forensics quiz — STATUS: SOLVED 11/11
+
+**FLAG:** `nite{4ll_y0u_h4d_7o_w45_g37_0n_7h3_d4mn_7r41n_CJ}`
 
 **Challenge:** `ncat --ssl vicecity.challsa.nitectf.com 1337` — an 11-question quiz.
 Answer all 11 correctly → flag. Answers derived from a 5 GB Windows 11 memory dump.
@@ -35,59 +37,65 @@ Q7  lsass.exe                                          (whose token the hidden p
 Submit order note: the live quiz re-asks the same question on a wrong answer and keeps the
 connection, so stacked guesses in the answer file are safe.
 
-## Q8 — BLOCKED (verbatim)
-> "That driver is validly vendor-signed and is not on any blocklist, so where it lives is not
-> evidence. It creates exactly one device object; no plugin prints it. Give the kernel virtual
+## CONFIRMED ANSWERS (Q8–Q11) — verbatim, all server-accepted
+```
+Q8  0x9387c9217e10_0xdf0ba64fe660   (DEVICE_OBJECT VA _ its SecurityDescriptor VA, both 48-bit truncated)
+Q9  0x222030                         (IOCTL that does the physical-memory WRITE)
+Q10 0x31657308                       (physical address of the overwritten 8 bytes = hidden _EPROCESS.Token)
+Q11 5                                (index of the cleared PspCreateProcessNotifyRoutine slot = SysmonDrv's)
+```
+
+## Q8 — the field I was reading was wrong (root cause of the long block)
+> "...It creates exactly one device object; no plugin prints it. Give the kernel virtual
 > address of that DEVICE_OBJECT and the kernel virtual address of its security descriptor,
 > separated by an underscore."
 
-### Ground truth (confirmed 6 independent ways)
-```
-Device object (BiosToolCommonDriver): 0x9387c9217e10   (canonical 0xffff9387c9217e10)
-  - drv.DeviceObject of \Driver\BiosToolCommonDriver (driver obj 0x9387c9826e20)
-  - symlinkscan: \??\BiosToolCommonDriver -> \Device\BiosToolCommonDriver (symlink obj 0xdf0baddde670)
-  - malware opens \\.\BiosToolCommonDriver (string in amdfwtk)
-  - raw grep of driver pointer 0xffff9387c9826e20: exactly 3 hits, only ONE is a device
-    (Type=0x0003 Size=0x0150), at phys 1038073360. NextDevice=0, AttachedDevice=0. One device.
-Device OBJECT_HEADER = body-0x30 = 0x9387c9217de0 ; SecurityDescriptor field at header+0x28
-  = 0x9387c9217e08  →  value 0x0  (null)   [verified vol3 kernel-layer read AND raw physical dd]
-```
-Validation of the SD-offset method: normal devices (0x9387c2741cf0, 0x9387c2752cf0) read
-non-null SD 0xffffdf0ba63c3260 via the SAME code path — so the offset is right and BiosTool's 0 is real.
-Most device objects system-wide have SD=0 (default); only some carry an explicit SD.
+**Device object = 0x9387c9217e10** (confirmed 6 ways: drv.DeviceObject of \Driver\BiosToolCommonDriver,
+symlinkscan, amdfwtk opens \\.\BiosToolCommonDriver, raw driver-ptr grep → exactly one device
+Type=0x0003/Size=0x0150). "No plugin prints it" because the driver object is DKOM-unlinked (found
+only via driverscan pool scan, not the linked list devicetree walks).
 
-### Driver RE (BiosToolCommonDriver.sys, from out/)
-- Imports incl. `IoCreateDevice`, `ObOpenObjectByPointer`, `ZwSetSecurityObject`,
-  `RtlCreateSecurityDescriptor`, `RtlSetDaclSecurityDescriptor`, `RtlAddAccessAllowedAce`,
-  `RtlAbsoluteToSelfRelativeSD`, `SeCaptureSecurityDescriptor`. PDB `BiosToolCommonDriver.pdb`,
-  internal name "affdriver". `.data` holds a hand-built self-relative SD (`01 00 04 94 ...`
-  Control 0x9404) with SIDs WD/BA/SY/IU/RC/AU/NU, at RVA 0x5010 → kernel VA 0xfffff801241a5010
-  (module base 0xfffff801241a0000, from windows.modules).
-- DriverEntry flow (disasm): `IoCreateDevice` (0x1400071d1) → subfn 0x140007230 which, GATED by
-  `test al,0x2` on a flags struct, does `ObOpenObjectByPointer(device, IoDeviceObjectType)` →
-  `ZwSetSecurityObject(handle, info, SD=[struct+8])` → `ZwClose`. I.e. the driver CAN set its
-  DACL on the device object itself, conditionally. The live device SD is 0 → gate not taken for
-  this device, or SD nulled post-creation by the exploit.
-
-### Q8 attempts — ALL REJECTED (do NOT resubmit these)
+**The SD lives in `_DEVICE_OBJECT.SecurityDescriptor` at body+0x110, NOT the object header.**
 ```
-0x9387c9217e10_0x0        0xffff9387c9217e10_0x0        0x9387c9217e10_0        9387c9217e10_0
-0x9387c9217e10_0x9387c9217e08 (SD field addr)   0xffff9387c9217e10_0xffff9387c9217e08
-0x9387c9217de0_0x0 (header as device)
-0x9387c9217e10_0xffffdf0ba63c3260   0x9387c9217e10_0xdf0ba63c3260   (default device SD)
-0x9387c9217e10_0xffffdf0ba62e1c60   0x9387c9217e10_0xdf0ba62e1c60   (symlink obj SD)
-0xffffdf0baddde670_0xffffdf0ba62e1c60   0xdf0baddde670_0xdf0ba62e1c60  (symlink obj + its SD)
-0x9387c9217e10_0xf801241a5010   0x9387c9217e10_0xfffff801241a5010  (driver .data SD template)
-0xfffff801241a5010_0x9387c9217e10
+field                              BiosTool            ctrl devices
+_OBJECT_HEADER.SecurityDescriptor  0x0  ← my error     0xffffdf0ba63c3260 (red herring / shared)
+_DEVICE_OBJECT.SecurityDescriptor  0xffffdf0ba64fe660  (0x110, a real struct member)
+  (body+0x110)                     ↑ ANSWER
 ```
+Object-header SD being 0 is consistent with Q5 (device made via IoCreateDevice, no FILE_DEVICE_SECURE_OPEN).
+The real device SD is cached in the body at +0x110 — set by the driver's ZwSetSecurityObject path.
+Verified 0xffffdf0ba64fe660 parses as a valid self-relative SD: rev=1, ctrl=0x9814
+(SE_SELF_RELATIVE|SE_DACL_PRESENT), bytes `01 00 14 98 ...`, DACL rev=2, 2 ACEs both ALLOW
+0x001f01ff (FULL): S-1-5-18 (SYSTEM) + S-1-5-32-544 (Administrators). A wrong-offset pointer
+does not parse as a clean 2-ACE full-access DACL → this is the device's SD.
+Answer accepted in 48-bit truncated form (same style Q6 accepted): `0x9387c9217e10_0xdf0ba64fe660`.
+Offsets pulled from the ISF (plugin /tmp/plugins/sdcheck.py, sdparse.py): confirm with
+`_DEVICE_OBJECT.vol.members["SecurityDescriptor"][0] == 0x110`.
 
-### Best remaining hypothesis (untested)
-A SECOND, truly-hidden device object (the "no plugin prints it" phrasing) created/unlinked by
-the exploit, with a spoofed/null DriverObject (so the driver-pointer grep misses it), carrying
-the non-null SD. Next step: scan the ENTIRE raw image for device-object signatures
-(Type=0x0003, Size=0x0150, canonical kernel ptr at body+8), read each one's NAME_INFO + SD
-header field, and find a BiosTool-named or anomalous device with a non-null SD.
-Alternative risk: the expected SD representation is something I haven't modeled and scanning won't fix it.
+## Q9 — physical-write IOCTL (driver RE)
+IRP_MJ_DEVICE_CONTROL dispatch compares IoControlCode ([rsp+0x34]) against 0x222004..0x222048
+(FILE_DEVICE_UNKNOWN=0x22, METHOD_BUFFERED). The malware (amdfwtk.dll) uses exactly 3:
+0x22202c→worker 0x140002708, 0x222030→0x1400031a0, 0x222034→0x140002da8.
+IAT (objdump base 0x140000000): MmMapIoSpace=0x140004080, MmGetPhysicalAddress=0x140004068.
+- 0x222034: calls MmGetPhysicalAddress → VA→PA translate.
+- 0x222030 (worker 0x1400031a0): calls MmMapIoSpace, then `mov rdi,[rsp+0x50]` (=mapped phys),
+  `mov rsi,[rcx+0x8]` (=user input), `rep movs [rdi],[rsi]` → copy user data INTO physical = WRITE.
+  → **0x222030 is the physical-memory write primitive** (the token swap).
+
+## Q10 — physical address of the overwritten 8 bytes
+Hidden _EPROCESS VA 0xffff9387c9f330c0 (Q6). `_EPROCESS.Token` offset = 0x248 (from ISF).
+Token VA = 0xffff9387c9f33308. Translate VA→PA via kernel layer.mapping() → **0x31657308**.
+(Cross-check: _EPROCESS phys 0x316570c0 + 0x248 = 0x31657308.) The field now holds
+0xffffdf0ba9dd2920 (masked) = lsass's SYSTEM token. Plugin: /tmp/plugins/tokpa.py.
+
+## Q11 — cleared notify-routine slot index
+SysmonDrv registers LoadImage + CreateThread notify routines (both present in
+windows.callbacks.Callbacks) but is ABSENT from PspCreateProcessNotifyRoutine → its
+process-create callback slot was zeroed. Dumped all 64 slots of
+nt!PspCreateProcessNotifyRoutine (VA 0xf80196706000, via kernel.get_absolute_symbol_address):
+slots 0-12 populated EXCEPT index 5; 13-63 are the unused tail. Index 5 is the lone hole in the
+populated prefix (between tcpip@4 and iorate@6) = SysmonDrv's cleared slot → **answer 5**.
+Plugin: /tmp/plugins/pspidx.py.
 
 ## Environment / harness (RUN EVERYTHING ON `ssh ipanlinux`)
 ```
