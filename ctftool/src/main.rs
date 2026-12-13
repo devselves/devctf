@@ -31,7 +31,8 @@ struct Challenge {
 #[derive(Clone, Copy, PartialEq)]
 enum Status {
     Solved,
-    Ready, // exploit built, needs live target
+    Ready,      // exploit built, needs live target
+    InProgress, // partial — some answers/stages solved, not yet complete
 }
 
 impl Status {
@@ -39,12 +40,14 @@ impl Status {
         match self {
             Status::Solved => "SOLVED",
             Status::Ready => "READY ",
+            Status::InProgress => "WIP   ",
         }
     }
     fn tag(self) -> &'static str {
         match self {
             Status::Solved => "ok",
             Status::Ready => "warn",
+            Status::InProgress => "warn",
         }
     }
 }
@@ -259,6 +262,19 @@ fn registry() -> Vec<Challenge> {
             solver: "solve/n26.py: banner->PRINT, read phase->LDI/IN/OP2/STORE, branch->BR, constrained beam for the 8 ALU ops + LOAD, structural roles, fixpoint inversion; 300/300 CHECK OK, RUN 6/6 ~0.1 s each (run on ipanlinux)",
             native: false,
         },
+        Challenge {
+            id: "vice",
+            name: "Vice City",
+            cat: "foren",
+            technique: "Windows memory forensics (vol3): DLL-sideload + LOLBin chain, DKOM-hidden proc, token theft, BYOVD device/SD analysis",
+            origin: "niteCTF 2026 · Vice City",
+            status: Status::InProgress,
+            flag: None,
+            dir: "nitectf/Vice ciy",
+            writeup: "nitectf/Vice ciy/NOTES.md",
+            solver: "5GB Win11 dump; 11-question TLS quiz (solver/quiz.py replays answers, server retries wrong Q). Q1-Q7 CONFIRMED (Zone.Identifier referrer, snmpapi.dll TimeDateStamp, BGInfo OriginalFilename, rundll32/amdfwtk LOLBin, FILE_DEVICE_SECURE_OPEN, hidden cmd 7592 EPROCESS, lsass token). Q8 BLOCKED: BiosToolCommonDriver device 0x9387c9217e10 confirmed but its SD field is 0x0 and quiz rejects every null-SD form (18 tried); untested lead = full-image scan for a hidden 2nd device w/ non-null SD. All on ipanlinux (~/vicecity, vol3 venv). See NOTES.md",
+            native: false,
+        },
     ]
 }
 
@@ -283,12 +299,14 @@ fn render() {
     let cols = term_cols().min(120);
     let solved = chs.iter().filter(|c| c.status == Status::Solved).count();
     let ready = chs.iter().filter(|c| c.status == Status::Ready).count();
+    let wip = chs.iter().filter(|c| c.status == Status::InProgress).count();
 
     println!();
     println!(
-        "  THE GAUNTLET · ctf operations board          {} solved · {} armed · {} total",
+        "  THE GAUNTLET · ctf operations board     {} solved · {} armed · {} wip · {} total",
         solved,
         ready,
+        wip,
         chs.len()
     );
     println!("  {}", BOX_H.repeat(cols.saturating_sub(4)));
@@ -316,6 +334,9 @@ fn render() {
             Some(f) => println!("    {:<4} {}", c.id, f),
             None if c.status == Status::Ready => {
                 println!("    {:<4} (revealed on drain — run the exploit)", c.id)
+            }
+            None if c.status == Status::InProgress => {
+                println!("    {:<4} (partial — finish the quiz, see the challenge NOTES.md)", c.id)
             }
             None => println!("    {:<4} (server-printed — run the solver)", c.id),
         }
@@ -553,6 +574,25 @@ fn solve(id: &str) {
             println!("  roles        : OR->acc; MOV/SHR/XOR from t=x;t>>=k;x^=t; other i6 = ROL; odd consts = MUL; ADD/SUB tried both");
             println!("  invert       : SSA over 4 LE key words, fixpoint fwd-eval + backward inverse; key must be printable n26{{...}}");
             println!("  run          : ssh ipanlinux 'cd ~/gob2 && python3 -I bench.py 1000 1300 && python3 -I run.py'");
+        }
+        "vice" => {
+            println!("  STATUS       : IN PROGRESS — Q1-Q7 confirmed, Q8 blocked, Q9-Q11 unseen (quiz is sequential)");
+            println!("  service      : ncat --ssl vicecity.challsa.nitectf.com 1337 — 11-question quiz, all correct -> flag");
+            println!("  handout      : 5GB Win11 build-26100 memory.raw (Proton Drive); all vol3 work on ssh ipanlinux ~/vicecity");
+            println!("  harness      : solver/quiz.py replays an answers file line-by-line; server RE-ASKS same Q on wrong answer (stack guesses)");
+            println!("  chain        : GTA6 pirate zip -> validator.exe(=BGInfo LOLBin) sideloads snmpapi.dll -> rundll32 amdfwtk.dll,AMDFirmwareInit");
+            println!("                 -> hidden cmd 7592 (DKOM-unlinked, ping sleep) -> BYOVD BiosToolCommonDriver.sys -> steals lsass SYSTEM token");
+            println!("  Q1 referrer  : https://scene404.to/releases/gta6-pc-b2026   (Zone.Identifier MotW stream)");
+            println!("  Q2 timestamp : 0x6b19513d   (snmpapi.dll COFF TimeDateStamp; PE carved from raw after host exit)");
+            println!("  Q3 origname  : BGInfo.exe   (validator.exe version-resource OriginalFilename)");
+            println!("  Q4 lolbin    : rundll32.exe,amdfwtk.dll,AMDFirmwareInit");
+            println!("  Q5 flag      : FILE_DEVICE_SECURE_OPEN   (missing device characteristic)");
+            println!("  Q6 eprocess  : 0x9387c9f330c0   (hidden cmd 7592; psscan not pslist)");
+            println!("  Q7 token     : lsass.exe   (whose SYSTEM token 7592 now holds)");
+            println!("  Q8 BLOCKED   : device 0x9387c9217e10 (BiosTool) confirmed 6 ways; its OBJHDR SD field = 0x0 (raw-verified)");
+            println!("                 quiz wants device_SD with non-null SD; 18 formats rejected. driver DOES set a DACL via");
+            println!("                 ZwSetSecurityObject gated by test al,0x2. untested: full-image scan for a hidden 2nd device.");
+            println!("  resume       : nitectf/Vice ciy/NOTES.md has every proof, the 7 answers, and all rejected Q8 forms");
         }
         _ => {}
     }

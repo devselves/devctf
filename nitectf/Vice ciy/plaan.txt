@@ -1,0 +1,5 @@
+
+everybody in vice city is running something they shouldn't. this one's signed.
+https://drive.proton.me/urls/V29AMAJ2SG#VjeZ8KwvWQZv
+https://drive.google.com/file/d/1qTE16NFhfSgrg5i8gdMjG4Yh8CwYu0Lq/view
+ncat --ssl vicecity.challsa.nitectf.com 1337
