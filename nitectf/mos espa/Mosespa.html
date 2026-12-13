@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#292c26">
+  <title>Mosespa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <div class="round-meta"><span id="round-pill">ROUND —</span><span id="round-clock">--:--</span></div>
+    </header>
+
+    <div class="title-row"><h1>Beat the other drones, get the flag</h1></div>
+
+    <section class="telemetry" aria-label="Race telemetry">
+      <div><small>CHECKPOINTS</small><strong id="progress-value">000 <span>/ 369</span></strong></div>
+      <div><small>BATTERY</small><strong id="battery-value">100<span>%</span></strong></div>
+      <div><small>JAMMER</small><strong id="signal-value">—</strong></div>
+      <div class="telemetry-status"><span class="live-dot"></span><span id="game-status" role="status" aria-live="polite">LOADING…</span></div>
+    </section>
+
+    <div class="layout">
+      <section class="views" aria-label="Live race views">
+        <p class="preview-note">Preview only · same 369-gate race and opponent head start · local seed</p>
+        <div class="view"><div class="view-heading"><span>01 / TOP-DOWN</span><span>PREVIEW</span></div><canvas id="race" width="1000" height="400" aria-label="Top-down drone race preview"></canvas></div>
+        <div class="view"><div class="view-heading"><span>02 / SIDE VIEW</span><span>PREVIEW</span></div><canvas id="side" width="1000" height="230" aria-label="Side view showing drone altitude and gates"></canvas></div>
+        <div class="view-footer"><span id="telemetry">GATES: — / 369</span><span>PALE: YOU · RUST: DRONES · RED: JAMMERS</span></div>
+      </section>
+
+      <aside class="sidebar">
+        <section class="panel">
+          <h2>Controls</h2>
+          <div class="control"><span>Thrust / reverse</span><span><kbd>W</kbd><kbd>S</kbd></span></div>
+          <div class="control"><span>Strafe</span><span><kbd>A</kbd><kbd>D</kbd></span></div>
+          <div class="control"><span>Turn</span><span><kbd>←</kbd><kbd>→</kbd></span></div>
+          <div class="control"><span>Altitude</span><span><kbd>↑</kbd><kbd>↓</kbd></span></div>
+          <button id="reset-button" class="secondary-button" type="button">Reset preview <kbd>R</kbd></button>
+        </section>
+        <section class="panel upload-panel">
+          <h2>Upload policy</h2>
+          <form id="upload-form">
+            <label for="team-token">CTFd access token</label>
+            <input id="team-token" type="password" autocomplete="off" placeholder="Paste your CTFd token" required>
+            <label for="policy-file">Model file</label>
+            <div class="file-field"><input id="policy-file" type="file" accept=".bin" required><span id="selected-file">Choose .bin file</span><span>Browse</span></div>
+            <p class="judge-note">Same race as the preview: 369 gates, opponents near gate 85. The judge runs your policy on 20 hidden seeds; 16 wins are required.</p>
+            <button class="submit-button" type="submit">Evaluate model <span aria-hidden="true">↗</span></button>
+          </form>
+          <p id="upload-status" class="upload-status" aria-live="polite">Awaiting upload.</p>
+          <p id="flag" class="flag-result" aria-live="polite"></p>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <script type="module" src="main.min.js"></script>
+</body>
+</html>

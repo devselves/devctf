@@ -1,0 +1,7 @@
+# Regenerable training artifacts — do not commit (160MB+); rebuild with collect.mjs
+dataset.bin
+dagger.bin
+combined.bin
+# Round WASM binaries are fetched from the server on demand
+artifact/*.wasm
+*.wat
