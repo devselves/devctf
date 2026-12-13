@@ -233,6 +233,19 @@ fn registry() -> Vec<Challenge> {
             solver: "fix sectionB via baked-in sha256 brute; bit-exact VM interp; encoder cipher out[i]=out[i-1]^S_R[in[i]] with time()-seeded sbox; brute seed T=1795326274 -> invert vs masks + sha256 (solve/03_recover_flag.py)",
             native: false,
         },
+        Challenge {
+            id: "espa",
+            name: "mos espa",
+            cat: "misc",
+            technique: "reverse the WASM race sim -> clone the bots' own steering law -> distill into the mandated MLP policy",
+            origin: "niteCTF 2026 · mos espa",
+            status: Status::Solved,
+            flag: Some("nite{0r3g0n_duck5_l3v3l_c0m3b4ck_frfr_d9823a030ef}"),
+            dir: "nitectf/mos espa",
+            writeup: "nitectf/mos espa/WRITEUP.md",
+            solver: "headless WASM harness; reverse gate-pass rule + dynamics + bots' velocity-target steering law (func29/func32); CEM-tune a fumble-free teacher (17 s/gate, wins); behavior-clone + DAgger into the 128-128-128-4 tanh MLP; serialize DRONEPOL .bin stamped with the live round_id (policy round-agnostic, make_bin.mjs re-stamps); user uploads with CTFd token",
+            native: false,
+        },
     ]
 }
 
@@ -500,6 +513,23 @@ fn solve(id: &str) {
             println!("  fix+build    : python3 -I solve/01_fix_rom_masks.py; 01b/01c (gcc brute); 01d_rebuild_fixed_rom.py");
             println!("  recover      : python3 -I '{root}/{}/solve/03_recover_flag.py' 1795326274 '{root}/{}/BrokenRom/flag.sha256'", c.dir, c.dir);
             println!("  verify       : python3 -I solve/cipher_closedform.py (self-test); printf %s nite{{Bru71n_4w4y}} | sha256sum == dac067921f..");
+        }
+        "espa" => {
+            println!("  challenge    : upload a .bin MLP policy; judge runs it on 20 hidden seeds, need 16 WINS");
+            println!("                 win = thread all 369 gates AND all 3 bots still <369 when you finish");
+            println!("  harness      : round-N.wasm (public /rounds/round-N.wasm, sha-checked); headless Node harness");
+            println!("                 exports x2=obs(32) x3=act(4) x4=gates(369) x5=create x7=reset x8=step x9=state xb=done xc=gates xd=won");
+            println!("  gate-pass    : inside radius AND |wrap(heading - gate_heading)| <= 0.45 rad (func32)");
+            println!("  dynamics     : w=clamp(0.85w+0.3*steer,+-2.5); v=clamp(0.985v(1-0.25|turn|)+thrust,+-12); dt~0.05 (func29)");
+            println!("  key insight  : the BOTS' own steering (func32) is a velocity-target law pacing ~24 s/gate WITH 25% fumble");
+            println!("                 -> a fumble-free copy is ~17 s/gate, fast enough to beat their 86-gate head start");
+            println!("  teacher      : reimplement bot law, CEM-tune 13 gains -> wins 50/50 @ 17.1 s/gate (botcem.mjs)");
+            println!("  distill      : behavior-clone (collect.mjs) + DAgger into 128-128-128-4 tanh MLP (train.mjs, pure-JS on ipanlinux)");
+            println!("  obs-only     : MLP sees 4 stacked obs frames (128); eval obs-only -> 93-100% across rounds (evalmlp.mjs)");
+            println!("  .bin fmt     : DRONEPOL header (magic8 + ver u32 + round_id u32 + FNV-1a-64(body) u64) + 33540 LE f32 weights");
+            println!("  serialize    : node make_bin.mjs policy.bin  (fetches live /api/round, stamps round_id to match X-Round-Id)");
+            println!("  upload       : policy round-agnostic; rounds roll fast (~min) -> re-stamp RIGHT BEFORE upload; user uploads w/ CTFd token");
+            println!("  verify       : node verify.mjs policy.bin <round> <wasm>  -> parses .bin, checks FNV, re-evals obs-only from the bin");
         }
         _ => {}
     }
