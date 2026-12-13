@@ -1,0 +1,3 @@
+last year the dahaka devoured everyone who came after him, all but one. a kinder man would have let the dead lie. luckily for you, i have never been that man.
+Flag format: nite{...}
+ncat --ssl thegardensofbabylonii.challsa.nitectf.com 1337
