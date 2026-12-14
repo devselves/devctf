@@ -3,3 +3,6 @@ crops/
 views/
 osm/
 .DS_Store
+
+# stray Natural Earth tile from the guess map, not evidence (see FINDINGS.md)
+2.png
